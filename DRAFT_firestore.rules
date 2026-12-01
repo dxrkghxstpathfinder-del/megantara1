@@ -1,0 +1,525 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwnerId(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function ownsCampaign(campaignId) {
+      return isValidId(campaignId)
+        && exists(/databases/$(database)/documents/campaigns/$(campaignId))
+        && get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid;
+    }
+
+    // =========================================================
+    // Validation Blueprints
+    // =========================================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'organization', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['planner', 'analyst', 'manager']
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'focus', 'objective', 'productOrService',
+          'targetPlatforms', 'budget', 'startDate', 'endDate',
+          'targetErPercent', 'status', 'eligibilityStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'focus', 'objective', 'productOrService',
+          'targetPlatforms', 'budget', 'startDate', 'endDate',
+          'targetErPercent', 'status', 'eligibilityStatus', 'eligibilityNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 150
+        && data.focus is string && data.focus.size() >= 3 && data.focus.size() <= 200
+        && data.objective is string && data.objective.size() >= 5 && data.objective.size() <= 600
+        && data.productOrService is string && data.productOrService.size() >= 2 && data.productOrService.size() <= 150
+        && data.targetPlatforms is list && data.targetPlatforms.size() >= 1 && data.targetPlatforms.size() <= 10
+        && data.targetPlatforms[0] is string && data.targetPlatforms[0].size() <= 60
+        && (data.budget is int || data.budget is float) && data.budget >= 0 && data.budget <= 1000000000000
+        && data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 20
+        && data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 20
+        && (data.targetErPercent is int || data.targetErPercent is float) && data.targetErPercent > 0 && data.targetErPercent <= 100
+        && data.status in ['Draft', 'Siap Dilaksanakan', 'Berjalan', 'Selesai']
+        && data.eligibilityStatus in ['Belum Dinilai', 'Layak', 'Perlu Revisi', 'Tidak Layak']
+        && (!('eligibilityNote' in data) || (data.eligibilityNote is string && data.eligibilityNote.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudience(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'label', 'age', 'gender', 'location',
+          'interests', 'behavior', 'preferredPlatform', 'validationStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'label', 'age', 'gender', 'location',
+          'interests', 'behavior', 'preferredPlatform', 'validationStatus', 'validationNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && data.age is int && data.age >= 10 && data.age <= 100
+        && data.gender in ['Laki-laki', 'Perempuan', 'Lainnya']
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 100
+        && data.interests is list && data.interests.size() >= 1 && data.interests.size() <= 10
+        && data.interests[0] is string && data.interests[0].size() <= 60
+        && data.behavior is string && data.behavior.size() >= 2 && data.behavior.size() <= 200
+        && data.preferredPlatform is string && data.preferredPlatform.size() >= 2 && data.preferredPlatform.size() <= 50
+        && data.validationStatus in ['pending', 'valid', 'duplicate', 'invalid']
+        && (!('validationNote' in data) || (data.validationNote is string && data.validationNote.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudienceSegment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'segmentName', 'ageGroup', 'dominantGender',
+          'topLocation', 'topInterests', 'dominantBehavior', 'preferredPlatform',
+          'audienceCount', 'percentage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'segmentName', 'ageGroup', 'dominantGender',
+          'topLocation', 'topInterests', 'dominantBehavior', 'preferredPlatform',
+          'audienceCount', 'percentage', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && data.segmentName is string && data.segmentName.size() >= 2 && data.segmentName.size() <= 120
+        && data.ageGroup is string && data.ageGroup.size() >= 2 && data.ageGroup.size() <= 60
+        && data.dominantGender is string && data.dominantGender.size() >= 2 && data.dominantGender.size() <= 40
+        && data.topLocation is string && data.topLocation.size() >= 2 && data.topLocation.size() <= 100
+        && data.topInterests is list && data.topInterests.size() <= 10
+        && (data.topInterests.size() == 0 || (data.topInterests[0] is string && data.topInterests[0].size() <= 60))
+        && data.dominantBehavior is string && data.dominantBehavior.size() >= 2 && data.dominantBehavior.size() <= 200
+        && data.preferredPlatform is string && data.preferredPlatform.size() >= 2 && data.preferredPlatform.size() <= 50
+        && data.audienceCount is int && data.audienceCount >= 0 && data.audienceCount <= 1000000
+        && (data.percentage is int || data.percentage is float) && data.percentage >= 0 && data.percentage <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudienceProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'segmentId', 'segmentName', 'mainCharacteristics',
+          'interestsAndBehavior', 'needsAndPreferences', 'communicationRecommendation',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'segmentId', 'segmentName', 'mainCharacteristics',
+          'interestsAndBehavior', 'needsAndPreferences', 'communicationRecommendation',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && isValidId(data.segmentId)
+        && data.segmentName is string && data.segmentName.size() >= 2 && data.segmentName.size() <= 120
+        && data.mainCharacteristics is string && data.mainCharacteristics.size() >= 5 && data.mainCharacteristics.size() <= 500
+        && data.interestsAndBehavior is string && data.interestsAndBehavior.size() >= 5 && data.interestsAndBehavior.size() <= 500
+        && data.needsAndPreferences is string && data.needsAndPreferences.size() >= 5 && data.needsAndPreferences.size() <= 500
+        && data.communicationRecommendation is string && data.communicationRecommendation.size() >= 5 && data.communicationRecommendation.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignStrategy(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'targetSegmentId', 'targetSegmentName',
+          'keyMessage', 'communicationStyle', 'contentType', 'recommendedPlatform',
+          'recommendedSchedule', 'cta', 'approvalStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'targetSegmentId', 'targetSegmentName',
+          'keyMessage', 'communicationStyle', 'contentType', 'recommendedPlatform',
+          'recommendedSchedule', 'cta', 'approvalStatus', 'revisionNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && isValidId(data.targetSegmentId)
+        && data.targetSegmentName is string && data.targetSegmentName.size() >= 2 && data.targetSegmentName.size() <= 120
+        && data.keyMessage is string && data.keyMessage.size() >= 5 && data.keyMessage.size() <= 600
+        && data.communicationStyle is string && data.communicationStyle.size() >= 3 && data.communicationStyle.size() <= 200
+        && data.contentType is string && data.contentType.size() >= 3 && data.contentType.size() <= 200
+        && data.recommendedPlatform is string && data.recommendedPlatform.size() >= 2 && data.recommendedPlatform.size() <= 100
+        && data.recommendedSchedule is string && data.recommendedSchedule.size() >= 2 && data.recommendedSchedule.size() <= 150
+        && data.cta is string && data.cta.size() >= 2 && data.cta.size() <= 150
+        && data.approvalStatus in ['pending_preview', 'approved', 'revision_needed']
+        && (!('revisionNote' in data) || (data.revisionNote is string && data.revisionNote.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignActivity(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'strategyId', 'contentTitle', 'contentBrief',
+          'platform', 'targetAudience', 'scheduledDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'strategyId', 'contentTitle', 'contentBrief',
+          'platform', 'targetAudience', 'scheduledDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && isValidId(data.strategyId)
+        && data.contentTitle is string && data.contentTitle.size() >= 3 && data.contentTitle.size() <= 150
+        && data.contentBrief is string && data.contentBrief.size() >= 3 && data.contentBrief.size() <= 500
+        && data.platform is string && data.platform.size() >= 2 && data.platform.size() <= 60
+        && data.targetAudience is string && data.targetAudience.size() >= 2 && data.targetAudience.size() <= 120
+        && data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 30
+        && data.status in ['Draft', 'Siap Dilaksanakan', 'Berjalan', 'Selesai']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignMetric(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'recordedDate', 'platform', 'reach', 'impressions',
+          'likes', 'comments', 'shares', 'clicks', 'otherInteractions',
+          'totalEngagement', 'engagementRate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'recordedDate', 'platform', 'reach', 'impressions',
+          'likes', 'comments', 'shares', 'clicks', 'otherInteractions',
+          'totalEngagement', 'engagementRate', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && data.recordedDate is string && data.recordedDate.size() >= 4 && data.recordedDate.size() <= 30
+        && data.platform is string && data.platform.size() >= 2 && data.platform.size() <= 60
+        && data.reach is int && data.reach >= 0 && data.reach <= 1000000000
+        && data.impressions is int && data.impressions >= 0 && data.impressions <= 1000000000
+        && data.likes is int && data.likes >= 0 && data.likes <= 1000000000
+        && data.comments is int && data.comments >= 0 && data.comments <= 1000000000
+        && data.shares is int && data.shares >= 0 && data.shares <= 1000000000
+        && data.clicks is int && data.clicks >= 0 && data.clicks <= 1000000000
+        && data.otherInteractions is int && data.otherInteractions >= 0 && data.otherInteractions <= 1000000000
+        && data.totalEngagement is int && data.totalEngagement >= 0 && data.totalEngagement <= 1000000000
+        && (data.engagementRate is int || data.engagementRate is float) && data.engagementRate >= 0 && data.engagementRate <= 10000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'campaignName', 'executiveSummary',
+          'evaluationResult', 'improvementRecommendations', 'finalErPercent',
+          'targetErPercent', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'campaignId', 'campaignName', 'executiveSummary',
+          'evaluationResult', 'improvementRecommendations', 'finalErPercent',
+          'targetErPercent', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && data.campaignName is string && data.campaignName.size() >= 3 && data.campaignName.size() <= 150
+        && data.executiveSummary is string && data.executiveSummary.size() >= 5 && data.executiveSummary.size() <= 1500
+        && data.evaluationResult is string && data.evaluationResult.size() >= 3 && data.evaluationResult.size() <= 500
+        && data.improvementRecommendations is string && data.improvementRecommendations.size() >= 5 && data.improvementRecommendations.size() <= 1500
+        && (data.finalErPercent is int || data.finalErPercent is float) && data.finalErPercent >= 0 && data.finalErPercent <= 10000
+        && (data.targetErPercent is int || data.targetErPercent is float) && data.targetErPercent > 0 && data.targetErPercent <= 100
+        && data.status in ['draft', 'finalized']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection Match Blocks
+    // =========================================================
+
+    // 1. Users (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerId(userId);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isOwnerId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwnerId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'role', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwnerId(userId);
+    }
+
+    // 2. Campaigns (Master Gate Root)
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(campaignId)
+        && isSignedIn()
+        && isValidCampaign(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(campaignId)
+        && isOwnerId(existing().ownerId)
+        && isValidCampaign(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit Campaign Details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'focus', 'objective', 'productOrService',
+            'targetPlatforms', 'budget', 'startDate', 'endDate', 'targetErPercent', 'updatedAt'
+          ]) ||
+          // Action: Update Audience Eligibility Gate
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'eligibilityStatus', 'eligibilityNote', 'updatedAt'
+          ]) ||
+          // Action: Update Execution Status
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(campaignId) && isOwnerId(existing().ownerId);
+    }
+
+    // 3. Audiences
+    match /audiences/{audienceId} {
+      allow get: if isValidId(audienceId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(audienceId)
+        && isSignedIn()
+        && isValidAudience(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(audienceId)
+        && isOwnerId(existing().ownerId)
+        && isValidAudience(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && (
+          // Action: Edit Audience Record
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'age', 'gender', 'location', 'interests',
+            'behavior', 'preferredPlatform', 'validationStatus', 'validationNote', 'updatedAt'
+          ]) ||
+          // Action: System Validation Status Update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'validationStatus', 'validationNote', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(audienceId) && isOwnerId(existing().ownerId);
+    }
+
+    // 4. Audience Segments
+    match /audience_segments/{segmentId} {
+      allow get: if isValidId(segmentId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(segmentId)
+        && isSignedIn()
+        && isValidAudienceSegment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(segmentId)
+        && isOwnerId(existing().ownerId)
+        && isValidAudienceSegment(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'segmentName', 'ageGroup', 'dominantGender', 'topLocation',
+          'topInterests', 'dominantBehavior', 'preferredPlatform',
+          'audienceCount', 'percentage', 'updatedAt'
+        ]);
+      allow delete: if isValidId(segmentId) && isOwnerId(existing().ownerId);
+    }
+
+    // 5. Audience Profiles
+    match /audience_profiles/{profileId} {
+      allow get: if isValidId(profileId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(profileId)
+        && isSignedIn()
+        && isValidAudienceProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(profileId)
+        && isOwnerId(existing().ownerId)
+        && isValidAudienceProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().segmentId == existing().segmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'segmentName', 'mainCharacteristics', 'interestsAndBehavior',
+          'needsAndPreferences', 'communicationRecommendation', 'updatedAt'
+        ]);
+      allow delete: if isValidId(profileId) && isOwnerId(existing().ownerId);
+    }
+
+    // 6. Campaign Strategies
+    match /campaign_strategies/{strategyId} {
+      allow get: if isValidId(strategyId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(strategyId)
+        && isSignedIn()
+        && isValidCampaignStrategy(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(strategyId)
+        && isOwnerId(existing().ownerId)
+        && isValidCampaignStrategy(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && (
+          // Action: Edit or Optimize Strategy
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'targetSegmentId', 'targetSegmentName', 'keyMessage', 'communicationStyle',
+            'contentType', 'recommendedPlatform', 'recommendedSchedule', 'cta',
+            'approvalStatus', 'revisionNote', 'updatedAt'
+          ]) ||
+          // Action: Approve / Request Revision in Preview
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'approvalStatus', 'revisionNote', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(strategyId) && isOwnerId(existing().ownerId);
+    }
+
+    // 7. Campaign Activities
+    match /campaign_activities/{activityId} {
+      allow get: if isValidId(activityId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(activityId)
+        && isSignedIn()
+        && isValidCampaignActivity(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(activityId)
+        && isOwnerId(existing().ownerId)
+        && isValidCampaignActivity(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && (
+          // Action: Update Activity Details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'strategyId', 'contentTitle', 'contentBrief', 'platform',
+            'targetAudience', 'scheduledDate', 'status', 'updatedAt'
+          ]) ||
+          // Action: Transition Execution Status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if isValidId(activityId) && isOwnerId(existing().ownerId);
+    }
+
+    // 8. Campaign Metrics
+    match /campaign_metrics/{metricId} {
+      allow get: if isValidId(metricId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(metricId)
+        && isSignedIn()
+        && isValidCampaignMetric(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(metricId)
+        && isOwnerId(existing().ownerId)
+        && isValidCampaignMetric(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'recordedDate', 'platform', 'reach', 'impressions',
+          'likes', 'comments', 'shares', 'clicks', 'otherInteractions',
+          'totalEngagement', 'engagementRate', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(metricId) && isOwnerId(existing().ownerId);
+    }
+
+    // 9. Campaign Reports (with Terminal State Locking when finalized)
+    match /campaign_reports/{reportId} {
+      allow get: if isValidId(reportId) && isOwnerId(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(reportId)
+        && isSignedIn()
+        && isValidCampaignReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsCampaign(incoming().campaignId);
+      allow update: if isValidId(reportId)
+        && existing().status != 'finalized'
+        && isOwnerId(existing().ownerId)
+        && isValidCampaignReport(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && ownsCampaign(existing().campaignId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'campaignName', 'executiveSummary', 'evaluationResult',
+          'improvementRecommendations', 'finalErPercent', 'targetErPercent', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isOwnerId(existing().ownerId);
+    }
+  }
+}

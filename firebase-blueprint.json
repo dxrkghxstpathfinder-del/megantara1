@@ -1,0 +1,693 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Profil pengguna terdaftar pada Sistem Perencanaan dan Evaluasi Kampanye Digital.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Alamat email pengguna."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama lengkap pengguna."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["planner", "analyst", "manager"],
+          "description": "Peran pengguna dalam perencanaan kampanye."
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nama organisasi atau tim."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Data rencana kampanye digital beserta fokus, tujuan, anggaran, target ER, dan status alur.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "focus": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "productOrService": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "targetPlatforms": {
+          "type": "array",
+          "description": "Daftar platform digital target (maks 10)."
+        },
+        "budget": {
+          "type": "number"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "targetErPercent": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Siap Dilaksanakan", "Berjalan", "Selesai"]
+        },
+        "eligibilityStatus": {
+          "type": "string",
+          "enum": ["Belum Dinilai", "Layak", "Perlu Revisi", "Tidak Layak"]
+        },
+        "eligibilityNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "focus",
+        "objective",
+        "productOrService",
+        "targetPlatforms",
+        "budget",
+        "startDate",
+        "endDate",
+        "targetErPercent",
+        "status",
+        "eligibilityStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Audience": {
+      "title": "Audience",
+      "description": "Data individu/sampel audiens yang dikumpulkan untuk kampanye terkait.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "age": {
+          "type": "integer"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Laki-laki", "Perempuan", "Lainnya"]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "interests": {
+          "type": "array",
+          "description": "Daftar minat audiens (maks 10)."
+        },
+        "behavior": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "preferredPlatform": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "validationStatus": {
+          "type": "string",
+          "enum": ["pending", "valid", "duplicate", "invalid"]
+        },
+        "validationNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "label",
+        "age",
+        "gender",
+        "location",
+        "interests",
+        "behavior",
+        "preferredPlatform",
+        "validationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AudienceSegment": {
+      "title": "AudienceSegment",
+      "description": "Hasil kategorisasi segmen audiens berdasarkan usia, gender, lokasi, minat, perilaku, dan platform.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "segmentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ageGroup": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "dominantGender": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "topLocation": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "topInterests": {
+          "type": "array"
+        },
+        "dominantBehavior": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "preferredPlatform": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "audienceCount": {
+          "type": "integer"
+        },
+        "percentage": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "segmentName",
+        "ageGroup",
+        "dominantGender",
+        "topLocation",
+        "topInterests",
+        "dominantBehavior",
+        "preferredPlatform",
+        "audienceCount",
+        "percentage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AudienceProfile": {
+      "title": "AudienceProfile",
+      "description": "Profil mendalam tiap segmen audiens beserta karakteristik, minat, kebutuhan, dan rekomendasi komunikasi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "segmentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "segmentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mainCharacteristics": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "interestsAndBehavior": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "needsAndPreferences": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "communicationRecommendation": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "segmentId",
+        "segmentName",
+        "mainCharacteristics",
+        "interestsAndBehavior",
+        "needsAndPreferences",
+        "communicationRecommendation",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignStrategy": {
+      "title": "CampaignStrategy",
+      "description": "Strategi pesan dan media kampanye beserta status persetujuan dan catatan revisi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetSegmentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetSegmentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "keyMessage": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "communicationStyle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "contentType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "recommendedPlatform": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "recommendedSchedule": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["pending_preview", "approved", "revision_needed"]
+        },
+        "revisionNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "targetSegmentId",
+        "targetSegmentName",
+        "keyMessage",
+        "communicationStyle",
+        "contentType",
+        "recommendedPlatform",
+        "recommendedSchedule",
+        "cta",
+        "approvalStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignActivity": {
+      "title": "CampaignActivity",
+      "description": "Jadwal dan catatan pelaksanaan konten kampanye digital.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "strategyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contentTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "contentBrief": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "targetAudience": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "scheduledDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Siap Dilaksanakan", "Berjalan", "Selesai"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "strategyId",
+        "contentTitle",
+        "contentBrief",
+        "platform",
+        "targetAudience",
+        "scheduledDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignMetric": {
+      "title": "CampaignMetric",
+      "description": "Log metrik performa kampanye (Reach, Impression, Like, Comment, Share, Click) dan Engagement Rate.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordedDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "reach": {
+          "type": "integer"
+        },
+        "impressions": {
+          "type": "integer"
+        },
+        "likes": {
+          "type": "integer"
+        },
+        "comments": {
+          "type": "integer"
+        },
+        "shares": {
+          "type": "integer"
+        },
+        "clicks": {
+          "type": "integer"
+        },
+        "otherInteractions": {
+          "type": "integer"
+        },
+        "totalEngagement": {
+          "type": "integer"
+        },
+        "engagementRate": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "recordedDate",
+        "platform",
+        "reach",
+        "impressions",
+        "likes",
+        "comments",
+        "shares",
+        "clicks",
+        "otherInteractions",
+        "totalEngagement",
+        "engagementRate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignReport": {
+      "title": "CampaignReport",
+      "description": "Laporan akhir evaluasi kampanye digital.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "executiveSummary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "evaluationResult": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "improvementRecommendations": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "finalErPercent": {
+          "type": "number"
+        },
+        "targetErPercent": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "finalized"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignId",
+        "campaignName",
+        "executiveSummary",
+        "evaluationResult",
+        "improvementRecommendations",
+        "finalErPercent",
+        "targetErPercent",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Dokumen profil pengguna (terisolasi per userId)."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Koleksi kampanye digital milik pengguna."
+    },
+    "/audiences/{audienceId}": {
+      "schema": { "$ref": "#/entities/Audience" },
+      "description": "Koleksi data audiens yang terhubung ke campaignId."
+    },
+    "/audience_segments/{segmentId}": {
+      "schema": { "$ref": "#/entities/AudienceSegment" },
+      "description": "Koleksi hasil segmentasi audiens per kampanye."
+    },
+    "/audience_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/AudienceProfile" },
+      "description": "Koleksi profil tiap segmen audiens."
+    },
+    "/campaign_strategies/{strategyId}": {
+      "schema": { "$ref": "#/entities/CampaignStrategy" },
+      "description": "Koleksi strategi pesan dan media kampanye."
+    },
+    "/campaign_activities/{activityId}": {
+      "schema": { "$ref": "#/entities/CampaignActivity" },
+      "description": "Koleksi jadwal dan catatan pelaksanaan kampanye."
+    },
+    "/campaign_metrics/{metricId}": {
+      "schema": { "$ref": "#/entities/CampaignMetric" },
+      "description": "Koleksi log metrik performa dan Engagement Rate kampanye."
+    },
+    "/campaign_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CampaignReport" },
+      "description": "Koleksi laporan akhir evaluasi kampanye."
+    }
+  }
+}

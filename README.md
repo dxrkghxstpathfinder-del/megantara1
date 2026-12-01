@@ -1,11 +1,32 @@
-<div align="center">
+# LensaAudiens — Sistem Perencanaan dan Evaluasi Kampanye Digital Berbasis Segmentasi Audiens
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Aplikasi web full-stack untuk merencanakan kampanye digital, mengumpulkan dan memvalidasi data audiens, melakukan segmentasi dan profiling audiens, menyusun serta mengonfirmasi strategi pesan & media, memantau Engagement Rate (ER), melakukan optimasi, dan mengekspor laporan evaluasi dalam format PDF.
 
-  <h1>Built with AI Studio</h2>
+## Teknologi yang Digunakan
+- **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Recharts + Lucide React + jsPDF
+- **Backend Server**: Express (`server.ts`) dengan dukungan opsional `@google/genai` (`gemini-4-hydrogen`)
+- **Database & Autentikasi**: Firebase Cloud Firestore & Firebase Authentication
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Cara Instalasi dan Menjalankan Aplikasi
+1. Pasang seluruh dependensi:
+   ```bash
+   npm install
+   ```
+2. Jalankan server pengembangan (Express + Vite pada port 3000):
+   ```bash
+   npm run dev
+   ```
+3. Untuk build produksi:
+   ```bash
+   npm run build
+   npm start
+   ```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Konfigurasi Firebase & Aturan Keamanan
+1. Konfigurasi proyek Firebase disimpan pada `firebase-applet-config.json`.
+2. Aturan keamanan database berada di `firestore.rules` (mengisolasi akses setiap koleksi hanya untuk `ownerId == request.auth.uid` serta memvalidasi kepemilikan `campaignId`).
+3. **Catatan Login Email & Password**: Secara bawaan, Google Sign-In aktif otomatis. Untuk mengaktifkan pendaftaran dan login Email/Password pada Firebase Auth, buka **Firebase Console → Authentication → Sign-in method** lalu aktifkan provider **Email/Password**. Anda juga dapat langsung menggunakan **Masuk dengan Akun Google** atau **Mode Demo Lokal**.
 
-</div>
+## Konfigurasi API AI (Opsional)
+- Modul analisis AI berjalan di sisi server (`/api/ai/analyze-audience` dan `/api/ai/recommend-strategy`) dan menggunakan variabel lingkungan `GEMINI_API_KEY`.
+- Jika `GEMINI_API_KEY` belum diisi pada Secrets/Environment, sistem secara jujur menampilkan mode **Mesin Aturan Deterministik** dan seluruh fitur validasi, segmentasi, serta strategi tetap berfungsi penuh.

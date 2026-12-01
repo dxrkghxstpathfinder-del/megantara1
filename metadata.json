@@ -1,0 +1,6 @@
+{
+  "name": "LensaAudiens — Sistem Perencanaan & Evaluasi Kampanye Digital",
+  "description": "Platform perencanaan, segmentasi audiens, strategi pesan & media, monitoring Engagement Rate, dan pelaporan kampanye digital.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
