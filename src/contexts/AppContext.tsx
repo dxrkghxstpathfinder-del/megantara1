@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   GoogleAuthProvider,
   User as FirebaseUser,
@@ -292,6 +292,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const syncInFlightRef = useRef<Map<string, Promise<void>>>(new Map());
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -320,37 +321,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Ensure user document in Firestore
+  // Ensure user document in Firestore (deduplicated per uid to avoid concurrent create/update race)
   const syncUserDocument = useCallback(async (fbUser: FirebaseUser, explicitName?: string, org?: string) => {
-    const userRef = doc(db, 'users', fbUser.uid);
-    try {
-      const snap = await getDoc(userRef);
-      const displayName = (explicitName || fbUser.displayName || fbUser.email?.split('@')[0] || 'Pengguna').slice(0, 120);
-      const email = (fbUser.email || 'user@lensaaudiens.id').slice(0, 254);
-      if (!snap.exists()) {
-        const newUser: Record<string, unknown> = {
+    const existingPromise = syncInFlightRef.current.get(fbUser.uid);
+    if (existingPromise && !explicitName && !org) {
+      return existingPromise;
+    }
+
+    const task = (async () => {
+      const userRef = doc(db, 'users', fbUser.uid);
+      try {
+        const snap = await getDoc(userRef);
+        const displayName = (explicitName || fbUser.displayName || fbUser.email?.split('@')[0] || 'Pengguna').slice(0, 120);
+        const email = (fbUser.email || 'user@lensaaudiens.id').slice(0, 254);
+        if (!snap.exists()) {
+          const newUser: Record<string, unknown> = {
+            uid: fbUser.uid,
+            email,
+            displayName,
+            role: 'planner',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (org && org.trim()) {
+            newUser.organization = org.trim().slice(0, 120);
+          }
+          await setDoc(userRef, newUser);
+        }
+        setUser({
           uid: fbUser.uid,
           email,
           displayName,
           role: 'planner',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        };
-        if (org && org.trim()) {
-          newUser.organization = org.trim().slice(0, 120);
-        }
-        await setDoc(userRef, newUser);
+          organization: snap.exists() ? (snap.data().organization as string | undefined) : org,
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${fbUser.uid}`);
+      } finally {
+        syncInFlightRef.current.delete(fbUser.uid);
       }
-      setUser({
-        uid: fbUser.uid,
-        email,
-        displayName,
-        role: 'planner',
-        organization: snap.exists() ? (snap.data().organization as string | undefined) : org,
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${fbUser.uid}`);
-    }
+    })();
+
+    syncInFlightRef.current.set(fbUser.uid, task);
+    return task;
   }, []);
 
   // Firebase Auth listener
@@ -359,8 +372,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFirebaseUser(fbUser);
       if (fbUser) {
         setIsDemoMode(false);
-        await syncUserDocument(fbUser);
-        setCurrentPage((prev) => (prev === 'splash' || prev === 'auth' ? 'dashboard' : prev));
+        try {
+          await syncUserDocument(fbUser);
+          setCurrentPage((prev) => (prev === 'splash' || prev === 'auth' ? 'dashboard' : prev));
+        } catch (err) {
+          console.error('Gagal sinkronisasi profil pengguna:', err);
+          setDataError(err instanceof Error ? err.message : 'Gagal menyinkronkan profil pengguna.');
+        }
       } else if (!isDemoMode) {
         setUser(null);
         setCampaigns([]);
@@ -442,6 +460,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Auth handlers
   const loginWithGoogle = useCallback(async () => {
     const provider = new GoogleAuthProvider();
+    provider.addScope('email');
+    provider.addScope('profile');
+    provider.setCustomParameters({ prompt: 'select_account' });
     const res = await signInWithPopup(auth, provider);
     setIsDemoMode(false);
     await syncUserDocument(res.user);

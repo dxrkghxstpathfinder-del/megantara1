@@ -44,10 +44,19 @@ export function AuthPage() {
       return 'Alamat email ini sudah terdaftar. Silakan masuk atau gunakan email lain.';
     }
     if (code === 'auth/operation-not-allowed') {
-      return 'Metode login Email/Password belum diaktifkan di Firebase Console proyek ini. Anda dapat langsung masuk menggunakan Akun Google atau Mode Demo.';
+      return 'Metode login ini belum diaktifkan di Firebase Console proyek. Pastikan Google Sign-In aktif pada Authentication -> Sign-in method.';
     }
-    if (code === 'auth/popup-closed-by-user') {
-      return 'Jendela login Google ditutup sebelum proses selesai. Silakan coba kembali.';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return 'Jendela login Google ditutup sebelum proses selesai. Silakan klik tombol Google kembali.';
+    }
+    if (code === 'auth/popup-blocked') {
+      return 'Popup login Google diblokir oleh browser Anda. Izinkan popup untuk situs ini lalu coba kembali.';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return `Domain (${window.location.hostname}) belum terdaftar di Authorized Domains Firebase Authentication. Tambahkan domain ini di Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+    }
+    if (code === 'auth/network-request-failed') {
+      return 'Koneksi jaringan ke layanan Firebase terganggu. Periksa internet Anda dan coba kembali.';
     }
     return err instanceof Error ? err.message : 'Autentikasi gagal. Periksa input Anda dan coba lagi.';
   };
